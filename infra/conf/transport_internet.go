@@ -16,6 +16,7 @@ import (
 	"github.com/xtls/xray-core/common/platform/filesystem"
 	"github.com/xtls/xray-core/common/serial"
 	"github.com/xtls/xray-core/transport/internet"
+	"github.com/xtls/xray-core/transport/internet/dnstt"
 	"github.com/xtls/xray-core/transport/internet/finalmask/salamander"
 	"github.com/xtls/xray-core/transport/internet/httpupgrade"
 	"github.com/xtls/xray-core/transport/internet/hysteria"
@@ -498,6 +499,42 @@ func (c *HysteriaConfig) Build() (proto.Message, error) {
 	return config, nil
 }
 
+type DNSTTConfig struct {
+	DNSServer       string `json:"dnsServer"`
+	Domain          string `json:"domain"`
+	Pubkey          string `json:"pubkey"`
+	Mode            string `json:"mode"`
+	Compression     bool   `json:"compression"`
+	NumTunnels      uint32 `json:"numTunnels"`
+	NumDNSSenders   uint32 `json:"numDnsSenders"`
+	MTU             uint32 `json:"mtu"`
+	UTLSFingerprint string `json:"utlsFingerprint"`
+	Privkey         string `json:"privkey"`
+	PrivkeyFile     string `json:"privkeyFile"`
+}
+
+func (c *DNSTTConfig) Build() (proto.Message, error) {
+	config := &dnstt.Config{
+		DnsServer:       c.DNSServer,
+		Domain:          c.Domain,
+		Pubkey:          c.Pubkey,
+		Mode:            c.Mode,
+		Compression:     c.Compression,
+		NumTunnels:      c.NumTunnels,
+		NumDnsSenders:   c.NumDNSSenders,
+		Mtu:             c.MTU,
+		UtlsFingerprint: c.UTLSFingerprint,
+		Privkey:         c.Privkey,
+		PrivkeyFile:     c.PrivkeyFile,
+	}
+
+	if err := config.Validate(); err != nil {
+		return nil, errors.New("invalid DNSTT config").Base(err)
+	}
+
+	return config, nil
+}
+
 func readFileOrString(f string, s []string) ([]byte, error) {
 	if len(f) > 0 {
 		return filesystem.ReadCert(f)
@@ -917,6 +954,8 @@ func (p TransportProtocol) Build() (string, error) {
 		return "", errors.PrintRemovedFeatureError("QUIC transport (without web service, etc.)", "XHTTP stream-one H3")
 	case "hysteria":
 		return "hysteria", nil
+	case "dnstt":
+		return "dnstt", nil
 	default:
 		return "", errors.New("Config: unknown transport protocol: ", p)
 	}
@@ -1158,6 +1197,7 @@ type StreamConfig struct {
 	WSSettings          *WebSocketConfig   `json:"wsSettings"`
 	HTTPUPGRADESettings *HttpUpgradeConfig `json:"httpupgradeSettings"`
 	HysteriaSettings    *HysteriaConfig    `json:"hysteriaSettings"`
+	DNSTTSettings       *DNSTTConfig       `json:"dnsttSettings"`
 	SocketSettings      *SocketConfig      `json:"sockopt"`
 }
 
@@ -1286,6 +1326,16 @@ func (c *StreamConfig) Build() (*internet.StreamConfig, error) {
 		config.TransportSettings = append(config.TransportSettings, &internet.TransportConfig{
 			ProtocolName: "hysteria",
 			Settings:     serial.ToTypedMessage(hs),
+		})
+	}
+	if c.DNSTTSettings != nil {
+		ds, err := c.DNSTTSettings.Build()
+		if err != nil {
+			return nil, errors.New("Failed to build DNSTT config.").Base(err)
+		}
+		config.TransportSettings = append(config.TransportSettings, &internet.TransportConfig{
+			ProtocolName: "dnstt",
+			Settings:     serial.ToTypedMessage(ds),
 		})
 	}
 	if c.SocketSettings != nil {

@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package xray.transport.internet.dnstt;
+option csharp_namespace = "Xray.Transport.Internet.Dnstt";
+option go_package = "github.com/xtls/xray-core/transport/internet/dnstt";
+option java_package = "com.xray.transport.internet.dnstt";
+option java_multiple_files = true;
+
+message Config {
+  // Client-side fields
+  string dns_server = 1;        // "8.8.8.8:53"
+  string domain = 2;            // "t.example.com"
+  string pubkey = 3;            // 64-char hex string
+  string mode = 4;              // "udp" only for now
+  bool compression = 5;         // Enable zstd compression
+  uint32 num_tunnels = 6;       // 1-4 parallel tunnels
+  uint32 num_dns_senders = 7;   // 1-4 parallel queries
+  uint32 mtu = 8;               // 0 = auto-calculate
+  string utls_fingerprint = 9;  // "none", "chrome", etc.
+
+  // Server-side fields
+  string privkey = 10;          // Private key hex (server-side)
+  string privkey_file = 11;     // Or path to privkey file
+}
